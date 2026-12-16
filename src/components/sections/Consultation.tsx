@@ -1,7 +1,8 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
+import { useGSAP } from '@gsap/react';
 import { ArrowRight, Mail, MapPin } from 'lucide-react';
 import { PROJECT_TYPES, STUDIO_CONTACT } from '../../data/studio';
-import { Reveal } from '../ui/Reveal';
+import { gsap, MOTION_TOKENS, prefersReducedMotion, SplitText } from '../../lib/motion';
 
 interface FormValues {
   name: string;
@@ -70,6 +71,95 @@ export function Consultation() {
   const [values, setValues] = useState<FormValues>(INITIAL_VALUES);
   const [errors, setErrors] = useState<FormErrors>({});
   const [submitState, setSubmitState] = useState<SubmitState>({ status: 'idle' });
+  const [focusedField, setFocusedField] = useState<string | null>(null);
+
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const darkHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  const darkCopyRef = useRef<HTMLParagraphElement | null>(null);
+  const darkMetaRef = useRef<HTMLDivElement | null>(null);
+  const formRef = useRef<HTMLFormElement | null>(null);
+
+  useGSAP(
+    () => {
+      const section = sectionRef.current;
+      if (!section) return;
+
+      const formGroups = formRef.current
+        ? Array.from(formRef.current.querySelectorAll<HTMLElement>('[data-form-reveal]'))
+        : [];
+
+      if (prefersReducedMotion()) {
+        gsap.from(
+          [darkHeadingRef.current, darkCopyRef.current, darkMetaRef.current, ...formGroups].filter(
+            Boolean
+          ),
+          {
+            opacity: 0,
+            duration: 0.35,
+            stagger: 0.04,
+            ease: 'power1.out',
+            clearProps: 'opacity',
+            scrollTrigger: { trigger: section, start: 'top 85%', once: true },
+          }
+        );
+        return;
+      }
+
+      const headingSplit = darkHeadingRef.current
+        ? SplitText.create(darkHeadingRef.current, { type: 'lines', mask: 'lines' })
+        : null;
+
+      if (headingSplit?.lines.length) {
+        gsap.from(headingSplit.lines, {
+          yPercent: 110,
+          duration: MOTION_TOKENS.textDuration,
+          stagger: MOTION_TOKENS.stagger,
+          ease: MOTION_TOKENS.easeOut,
+          clearProps: 'transform',
+          scrollTrigger: { trigger: darkHeadingRef.current, start: 'top 85%', once: true },
+        });
+      }
+
+      if (darkCopyRef.current) {
+        gsap.from(darkCopyRef.current, {
+          opacity: 0,
+          y: 18,
+          duration: MOTION_TOKENS.textDuration,
+          ease: MOTION_TOKENS.easeOut,
+          clearProps: 'transform,opacity',
+          scrollTrigger: { trigger: darkCopyRef.current, start: 'top 85%', once: true },
+        });
+      }
+
+      if (darkMetaRef.current) {
+        gsap.from(darkMetaRef.current, {
+          opacity: 0,
+          y: 16,
+          duration: MOTION_TOKENS.textDuration,
+          ease: MOTION_TOKENS.easeOut,
+          clearProps: 'transform,opacity',
+          scrollTrigger: { trigger: darkMetaRef.current, start: 'top 88%', once: true },
+        });
+      }
+
+      if (formGroups.length) {
+        gsap.from(formGroups, {
+          opacity: 0,
+          y: 18,
+          duration: MOTION_TOKENS.textDuration,
+          stagger: MOTION_TOKENS.stagger,
+          ease: MOTION_TOKENS.easeOut,
+          clearProps: 'transform,opacity',
+          scrollTrigger: { trigger: formRef.current, start: 'top 85%', once: true },
+        });
+      }
+
+      return () => {
+        headingSplit?.revert();
+      };
+    },
+    { scope: sectionRef }
+  );
 
   const handleChange = (field: keyof FormValues, value: string) => {
     setValues((prev) => ({ ...prev, [field]: value }));
@@ -140,10 +230,20 @@ export function Consultation() {
   };
 
   const inputBase =
-    'w-full bg-transparent border-b border-taupe/50 py-3 font-sans text-[15px] text-espresso placeholder:text-charcoal/40 focus:outline-none focus:border-espresso transition-colors rounded-none';
+    'w-full bg-transparent border-b border-taupe/45 py-3 font-sans text-[15px] text-espresso placeholder:text-charcoal/40 focus:outline-none rounded-none';
+
+  const focusUnderline = (fieldName: string) => (
+    <span
+      aria-hidden="true"
+      className={`pointer-events-none block h-[1.5px] w-full bg-espresso origin-left transition-transform duration-[400ms] ease-[cubic-bezier(0.16,1,0.3,1)] -mt-[1px] ${
+        focusedField === fieldName ? 'scale-x-100' : 'scale-x-0'
+      }`}
+    />
+  );
 
   return (
     <section
+      ref={sectionRef}
       id="contact"
       aria-label="Contact and Consultation"
       className="bg-ivory text-charcoal border-t border-taupe/25"
@@ -151,21 +251,24 @@ export function Consultation() {
       <div className="grid grid-cols-1 lg:grid-cols-12">
         {/* LEFT: Deep Espresso Invitation Panel */}
         <div className="lg:col-span-5 bg-espresso text-ivory px-6 sm:px-10 lg:px-14 xl:px-16 py-20 md:py-28 flex flex-col justify-between">
-          <Reveal className="space-y-6 max-w-md">
+          <div className="space-y-6 max-w-md">
             <p className="font-sans text-[10px] md:text-[11px] font-medium tracking-[0.28em] uppercase text-taupe">
               06 &nbsp;/&nbsp; CONSULTATION
             </p>
-            <h2 className="font-serif font-normal text-[36px] sm:text-[44px] lg:text-[50px] leading-[1.08] tracking-[-0.01em] text-ivory">
+            <h2
+              ref={darkHeadingRef}
+              className="font-serif font-normal text-[36px] sm:text-[44px] lg:text-[50px] leading-[1.08] tracking-[-0.01em] text-ivory"
+            >
               Let’s Create Something Meaningful.
             </h2>
-            <p className="font-sans text-[15px] leading-[1.8] text-stone/80">
+            <p ref={darkCopyRef} className="font-sans text-[15px] leading-[1.8] text-stone/80">
               We welcome inquiries for full-home residential design, renovations, and curated
               interiors in Miami and select destinations. Share your timeline and vision to begin
               the conversation.
             </p>
-          </Reveal>
+          </div>
 
-          <Reveal delayMs={80} className="pt-12 mt-12 border-t border-ivory/15 space-y-5">
+          <div ref={darkMetaRef} className="pt-12 mt-12 border-t border-ivory/15 space-y-5">
             <div>
               <p className="font-sans text-[10px] tracking-[0.26em] uppercase text-taupe mb-1.5">
                 Studio Location
@@ -188,15 +291,15 @@ export function Consultation() {
                 <span>{STUDIO_CONTACT.email}</span>
               </a>
             </div>
-          </Reveal>
+          </div>
         </div>
 
         {/* RIGHT: Warm Ivory Consultation Form */}
         <div className="lg:col-span-7 bg-ivory px-6 sm:px-10 lg:px-14 xl:px-20 py-20 md:py-28 flex items-center">
-          <Reveal delayMs={90} className="w-full max-w-2xl">
-            <form onSubmit={handleSubmit} noValidate className="space-y-8">
+          <div className="w-full max-w-2xl">
+            <form ref={formRef} onSubmit={handleSubmit} noValidate className="space-y-8">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-8">
-                <div>
+                <div data-form-reveal>
                   <label
                     htmlFor="consult-name"
                     className="block font-sans text-[10px] tracking-[0.24em] uppercase text-taupe mb-1"
@@ -210,12 +313,15 @@ export function Consultation() {
                     autoComplete="name"
                     required
                     value={values.name}
+                    onFocus={() => setFocusedField('name')}
+                    onBlur={() => setFocusedField(null)}
                     onChange={(e) => handleChange('name', e.target.value)}
                     placeholder="Your full name"
                     aria-invalid={Boolean(errors.name)}
                     aria-describedby={errors.name ? 'consult-name-error' : undefined}
                     className={inputBase}
                   />
+                  {focusUnderline('name')}
                   {errors.name && (
                     <p
                       id="consult-name-error"
@@ -226,7 +332,7 @@ export function Consultation() {
                   )}
                 </div>
 
-                <div>
+                <div data-form-reveal>
                   <label
                     htmlFor="consult-email"
                     className="block font-sans text-[10px] tracking-[0.24em] uppercase text-taupe mb-1"
@@ -240,12 +346,15 @@ export function Consultation() {
                     autoComplete="email"
                     required
                     value={values.email}
+                    onFocus={() => setFocusedField('email')}
+                    onBlur={() => setFocusedField(null)}
                     onChange={(e) => handleChange('email', e.target.value)}
                     placeholder="you@example.com"
                     aria-invalid={Boolean(errors.email)}
                     aria-describedby={errors.email ? 'consult-email-error' : undefined}
                     className={inputBase}
                   />
+                  {focusUnderline('email')}
                   {errors.email && (
                     <p
                       id="consult-email-error"
@@ -258,7 +367,7 @@ export function Consultation() {
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-8">
-                <div>
+                <div data-form-reveal>
                   <label
                     htmlFor="consult-phone"
                     className="block font-sans text-[10px] tracking-[0.24em] uppercase text-taupe mb-1"
@@ -271,12 +380,15 @@ export function Consultation() {
                     type="tel"
                     autoComplete="tel"
                     value={values.phone}
+                    onFocus={() => setFocusedField('phone')}
+                    onBlur={() => setFocusedField(null)}
                     onChange={(e) => handleChange('phone', e.target.value)}
                     placeholder="+1 (305) 000-0000"
                     aria-invalid={Boolean(errors.phone)}
                     aria-describedby={errors.phone ? 'consult-phone-error' : undefined}
                     className={inputBase}
                   />
+                  {focusUnderline('phone')}
                   {errors.phone && (
                     <p
                       id="consult-phone-error"
@@ -287,7 +399,7 @@ export function Consultation() {
                   )}
                 </div>
 
-                <div>
+                <div data-form-reveal>
                   <label
                     htmlFor="consult-type"
                     className="block font-sans text-[10px] tracking-[0.24em] uppercase text-taupe mb-1"
@@ -298,6 +410,8 @@ export function Consultation() {
                     id="consult-type"
                     name="projectType"
                     value={values.projectType}
+                    onFocus={() => setFocusedField('projectType')}
+                    onBlur={() => setFocusedField(null)}
                     onChange={(e) => handleChange('projectType', e.target.value)}
                     aria-invalid={Boolean(errors.projectType)}
                     className={`${inputBase} cursor-pointer`}
@@ -308,10 +422,11 @@ export function Consultation() {
                       </option>
                     ))}
                   </select>
+                  {focusUnderline('projectType')}
                 </div>
               </div>
 
-              <div>
+              <div data-form-reveal>
                 <label
                   htmlFor="consult-message"
                   className="block font-sans text-[10px] tracking-[0.24em] uppercase text-taupe mb-1"
@@ -324,12 +439,15 @@ export function Consultation() {
                   rows={5}
                   required
                   value={values.message}
+                  onFocus={() => setFocusedField('message')}
+                  onBlur={() => setFocusedField(null)}
                   onChange={(e) => handleChange('message', e.target.value)}
                   placeholder="Tell us about your residence, location, timeline, and vision..."
                   aria-invalid={Boolean(errors.message)}
                   aria-describedby={errors.message ? 'consult-message-error' : undefined}
                   className={`${inputBase} resize-y min-h-[130px]`}
                 />
+                {focusUnderline('message')}
                 {errors.message && (
                   <p
                     id="consult-message-error"
@@ -380,7 +498,7 @@ export function Consultation() {
                 </div>
               )}
 
-              <div className="pt-2">
+              <div data-form-reveal className="pt-2">
                 <button
                   type="submit"
                   disabled={submitState.status === 'submitting'}
@@ -393,7 +511,7 @@ export function Consultation() {
                 </button>
               </div>
             </form>
-          </Reveal>
+          </div>
         </div>
       </div>
     </section>

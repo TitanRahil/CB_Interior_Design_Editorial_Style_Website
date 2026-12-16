@@ -1,4 +1,7 @@
+import { useRef } from 'react';
+import { useGSAP } from '@gsap/react';
 import { STUDIO_CONTACT } from '../../data/studio';
+import { gsap, MOTION_TOKENS, prefersReducedMotion } from '../../lib/motion';
 
 const FOOTER_LINKS = [
   { label: 'Studio', href: '#studio' },
@@ -15,6 +18,29 @@ interface FooterProps {
 
 export function Footer({ onNavigateHome }: FooterProps) {
   const year = new Date().getFullYear();
+  const footerRef = useRef<HTMLElement | null>(null);
+  const contentRef = useRef<HTMLDivElement | null>(null);
+
+  useGSAP(
+    () => {
+      const footer = footerRef.current;
+      const content = contentRef.current;
+      if (!footer || !content) return;
+
+      gsap.from(content, {
+        opacity: 0,
+        duration: prefersReducedMotion() ? 0.35 : MOTION_TOKENS.textDuration,
+        ease: prefersReducedMotion() ? 'power1.out' : MOTION_TOKENS.easeOut,
+        clearProps: 'opacity',
+        scrollTrigger: {
+          trigger: footer,
+          start: 'top 90%',
+          once: true,
+        },
+      });
+    },
+    { scope: footerRef }
+  );
 
   const handleLinkClick = (
     e: React.MouseEvent<HTMLAnchorElement>,
@@ -26,8 +52,11 @@ export function Footer({ onNavigateHome }: FooterProps) {
   };
 
   return (
-    <footer className="bg-espresso text-ivory px-6 sm:px-10 lg:px-16 py-16 md:py-20 border-t border-ivory/10">
-      <div className="max-w-[1320px] mx-auto">
+    <footer
+      ref={footerRef}
+      className="bg-espresso text-ivory px-6 sm:px-10 lg:px-16 py-16 md:py-20 border-t border-ivory/10"
+    >
+      <div ref={contentRef} className="max-w-[1320px] mx-auto">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-10 pb-12 border-b border-ivory/15">
           <div className="md:col-span-5 flex items-center gap-5">
             <a
