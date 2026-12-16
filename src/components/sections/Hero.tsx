@@ -232,10 +232,10 @@ export function Hero() {
         <picture className="block w-full h-full">
           <source
             media="(min-width: 768px)"
-            srcSet="/images/placeholders/hero-desktop-placeholder.jpg"
+            srcSet="/images/placeholders/hero-desktop-placeholder.webp"
           />
           <img
-            src="/images/placeholders/hero-mobile-placeholder.jpg"
+            src="/images/placeholders/hero-mobile-placeholder.webp"
             alt="Luxury cantilevered limestone and timber Miami residence at sunset twilight with illuminated interior living spaces and pool reflection"
             fetchPriority="high"
             decoding="sync"
